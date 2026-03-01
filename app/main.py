@@ -9,6 +9,7 @@ from app.ai.rewriter import Rewriter
 from app.ai.validator import validate
 from app.collector.aviaru import AviaruCollector
 from app.config import Settings
+from app.photos.finder import PhotoFinder
 from app.publisher.telegram_client import TelegramPublisher
 from app.storage.repository import ArticleRepository
 
@@ -46,6 +47,7 @@ def process_once(settings: Settings) -> CycleStats:
     collector = AviaruCollector(settings.user_agent, settings.feed_urls, settings.date_window_days)
     repo = ArticleRepository(settings.database_url)
     rewriter = Rewriter(settings)
+    photo_finder = PhotoFinder(user_agent=settings.user_agent)
     publisher = TelegramPublisher(
         settings.telegram_bot_token,
         settings.telegram_channel,
@@ -95,11 +97,21 @@ def process_once(settings: Settings) -> CycleStats:
             stats.skipped_dry_run += 1
             continue
 
+        # Ищем фото
+        photo_url = photo_finder.find_photo(
+            title=article.title,
+            full_text=article.full_text,
+            category=article.category,
+        )
+
         # Публикация
         try:
-            publisher.publish(rewritten)
+            publisher.publish(rewritten, photo_url=photo_url)
             repo.mark_published(article.article_id, rewritten)
-            logger.info("published | id=%s category=%s", article.article_id, article.category)
+            logger.info(
+                "published | id=%s category=%s photo=%s",
+                article.article_id, article.category, "yes" if photo_url else "no",
+            )
             stats.published += 1
             publications_this_cycle += 1
             consecutive_failures = 0
