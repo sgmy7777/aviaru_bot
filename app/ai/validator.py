@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-REQUIRED_HASHTAGS = ("#авиация", "#небонаграни")
+REQUIRED_HASHTAGS = ("#авиация",)
 
 
 def validate(text: str, min_words: int = 60) -> tuple[bool, str]:

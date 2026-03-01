@@ -4,6 +4,7 @@ import hashlib
 import logging
 import re
 import time
+from datetime import date, datetime, timedelta
 
 from bs4 import BeautifulSoup
 import httpx
@@ -12,7 +13,6 @@ from app.domain.models import Article
 
 logger = logging.getLogger(__name__)
 
-# Задержка между запросами (вежливый парсинг)
 REQUEST_DELAY = 1.0
 
 
@@ -25,21 +25,44 @@ class AviaruCollector:
       aex.ru/news/...         ->  полный текст статьи
     """
 
-    def __init__(self, user_agent: str, feed_urls: list[str]) -> None:
+    def __init__(self, user_agent: str, feed_urls: list[str], date_window_days: int = 3) -> None:
         self._headers = {
             "User-Agent": user_agent,
             "Accept-Language": "ru-RU,ru;q=0.9",
         }
         self._feed_urls = feed_urls
+        self._date_window_days = date_window_days
+
+    def _cutoff_date(self) -> date:
+        """Возвращает самую раннюю допустимую дату публикации."""
+        return date.today() - timedelta(days=self._date_window_days - 1)
+
+    def _is_within_window(self, published_at: str) -> bool:
+        """
+        Проверяет что статья попадает в окно date_window_days.
+        Формат даты: 'HH:MM DD.MM.YYYY'
+        Если дату распарсить не удалось — пропускаем статью на всякий случай.
+        """
+        if not published_at:
+            return False
+        m = re.search(r"(\d{2}\.\d{2}\.\d{4})", published_at)
+        if not m:
+            return False
+        try:
+            article_date = datetime.strptime(m.group(1), "%d.%m.%Y").date()
+            return article_date >= self._cutoff_date()
+        except ValueError:
+            return False
 
     # ──────────────────────────────────────────────
     # Публичный API
     # ──────────────────────────────────────────────
 
     def fetch_articles(self) -> list[Article]:
-        """Собирает свежие статьи со всех категорий."""
+        """Собирает свежие статьи со всех категорий за последние date_window_days дней."""
         articles: list[Article] = []
         seen_urls: set[str] = set()
+        skipped_date = 0
 
         with httpx.Client(headers=self._headers, timeout=20.0, follow_redirects=True) as client:
             for feed_url in self._feed_urls:
@@ -54,11 +77,20 @@ class AviaruCollector:
                 for item in items:
                     if item.source_url in seen_urls:
                         continue
+
+                    # Фильтр по дате
+                    if not self._is_within_window(item.published_at):
+                        skipped_date += 1
+                        continue
+
                     seen_urls.add(item.source_url)
                     articles.append(item)
                     time.sleep(REQUEST_DELAY)
 
-        logger.info("total fetched | count=%d", len(articles))
+        logger.info(
+            "total fetched | count=%d skipped_date=%d cutoff=%s",
+            len(articles), skipped_date, self._cutoff_date().strftime("%d.%m.%Y"),
+        )
         return articles
 
     def fetch_full_text(self, article: Article) -> str:

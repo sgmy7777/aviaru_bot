@@ -49,6 +49,7 @@ class Settings:
     user_agent: str
     dry_run: bool
     max_publications_per_cycle: int
+    date_window_days: int
     feed_urls: list[str]
     log_level: str
     json_logs: bool
@@ -70,6 +71,7 @@ class Settings:
             user_agent=os.getenv("USER_AGENT", "aviaru-bot/1.0 (+https://github.com/sgmy7777/aviaru_bot)"),
             dry_run=_parse_bool("DRY_RUN", False),
             max_publications_per_cycle=int(os.getenv("MAX_PUBLICATIONS_PER_CYCLE", "5")),
+            date_window_days=int(os.getenv("DATE_WINDOW_DAYS", "3")),
             feed_urls=AVIARU_FEED_URLS,
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             json_logs=_parse_bool("LOG_FORMAT_JSON", False),

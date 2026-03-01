@@ -43,7 +43,7 @@ def setup_logging(level: str, json_logs: bool) -> None:
 
 def process_once(settings: Settings) -> CycleStats:
     stats = CycleStats()
-    collector = AviaruCollector(settings.user_agent, settings.feed_urls)
+    collector = AviaruCollector(settings.user_agent, settings.feed_urls, settings.date_window_days)
     repo = ArticleRepository(settings.database_url)
     rewriter = Rewriter(settings)
     publisher = TelegramPublisher(
