@@ -57,6 +57,9 @@ def process_once(settings: Settings) -> CycleStats:
     articles = collector.fetch_articles()
     stats.fetched = len(articles)
 
+    # Сбрасываем кэш использованных фото в начале каждого цикла
+    photo_finder.reset_used()
+
     consecutive_failures = 0
     publications_this_cycle = 0
 
